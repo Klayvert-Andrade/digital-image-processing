@@ -40,7 +40,7 @@ class ProcessPanel(QGroupBox):
     """A reusable UI projection of the canonical process catalog."""
 
     def __init__(self, catalog: ProcessCatalog, on_execute: ProcessRequestHandler) -> None:
-        super().__init__("Processo")
+        super().__init__("Processamento")
         self._catalog = catalog
         self._on_execute = on_execute
         self._mode: ImageMode | None = None
@@ -76,7 +76,7 @@ class ProcessPanel(QGroupBox):
         self.compatibility_label.setWordWrap(True)
         self.description_label = QLabel("")
         self.description_label.setWordWrap(True)
-        self.description_label.setStyleSheet("color: #aab4c2;")
+        self.description_label.setStyleSheet("color: #53627b;")
         self.parameter_form = QFormLayout()
         self.reset_button = QPushButton("Restaurar padrões")
         self.reset_button.setObjectName("secondaryButton")
@@ -91,6 +91,7 @@ class ProcessPanel(QGroupBox):
         layout.addWidget(self.compatibility_label)
         layout.addWidget(self.description_label)
         layout.addLayout(self.parameter_form)
+        layout.addStretch()
         actions = QHBoxLayout()
         actions.addWidget(self.reset_button)
         actions.addWidget(self.execute_button)
@@ -174,7 +175,7 @@ class ProcessPanel(QGroupBox):
                 font = QFont()
                 font.setBold(True)
                 category.setFont(font)
-                category.setForeground(QBrush(QColor("#aab9cc")))
+                category.setForeground(QBrush(QColor("#61708b")))
                 model.appendRow(category)
                 current_category = definition.category
 

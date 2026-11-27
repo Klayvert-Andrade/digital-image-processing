@@ -44,8 +44,8 @@ class MainWindow(QMainWindow):
         self._controller = ProcessController(PROCESS_CATALOG)
 
         self.setWindowTitle("ImageLab PDI")
-        self.resize(1280, 720)
-        self.setMinimumSize(900, 600)
+        self.resize(1400, 950)
+        self.setMinimumSize(1000, 780)
 
         self.open_action = QAction("Abrir PNG…", self)
         self.open_action.setIcon(
@@ -68,7 +68,7 @@ class MainWindow(QMainWindow):
         root = QWidget(self)
         root_layout = QVBoxLayout(root)
         root_layout.setContentsMargins(18, 18, 18, 18)
-        root_layout.setSpacing(12)
+        root_layout.setSpacing(20)
 
         root_layout.addWidget(self._create_header())
 
@@ -89,14 +89,14 @@ class MainWindow(QMainWindow):
         self.result_title = self.result_panel.title_label
         images_layout.addWidget(self.original_panel, 1)
         images_layout.addWidget(self.result_panel, 1)
-        root_layout.addLayout(images_layout, 1)
+        root_layout.addLayout(images_layout, 2)
 
         controls_layout = QHBoxLayout()
         self.process_panel = ProcessPanel(PROCESS_CATALOG, self._execute_process)
         self.metrics_view = MetricsView()
-        controls_layout.addWidget(self.process_panel, 1)
-        controls_layout.addWidget(self.metrics_view, 2)
-        root_layout.addLayout(controls_layout)
+        controls_layout.addWidget(self.process_panel, 2)
+        controls_layout.addWidget(self.metrics_view, 3)
+        root_layout.addLayout(controls_layout, 1)
 
         self.accessory_view = AccessoryView()
         self.metrics_view.set_accessory_view(self.accessory_view)
@@ -106,7 +106,7 @@ class MainWindow(QMainWindow):
         header = QFrame()
         header.setObjectName("appHeader")
         layout = QHBoxLayout(header)
-        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setContentsMargins(22, 18, 22, 18)
         title_block = QVBoxLayout()
         title_block.setSpacing(1)
         title = QLabel("ImageLab PDI")
