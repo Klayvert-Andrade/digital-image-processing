@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QResizeEvent
 from PySide6.QtWidgets import (
     QBoxLayout,
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -29,6 +30,7 @@ from imagelab.core.catalog import PROCESS_CATALOG
 from imagelab.core.models import ImageDocument
 from imagelab.infrastructure.image_io import ImageLoadError, ImageSaveError, load_png, save_png
 from imagelab.ui.accessory_view import AccessoryView
+from imagelab.ui.image_canvas import ImageCanvas
 from imagelab.ui.image_panel import ImagePanel
 from imagelab.ui.metrics_view import MetricsView
 from imagelab.ui.process_panel import ProcessPanel
@@ -62,6 +64,9 @@ class MainWindow(QMainWindow):
         )
         self.save_action.triggered.connect(self.choose_export_path)
         self.save_action.setEnabled(False)
+        self.comparison_action = QAction("Comparativo", self)
+        self.comparison_action.setEnabled(False)
+        self.comparison_action.triggered.connect(self.show_comparison)
         self._create_content()
 
         status_bar = QStatusBar(self)
@@ -154,8 +159,33 @@ class MainWindow(QMainWindow):
         open_button = _action_button(self.open_action, "secondaryAction")
         save_button = _action_button(self.save_action, "primaryAction")
         layout.addWidget(open_button)
+        layout.addWidget(_action_button(self.comparison_action, "secondaryAction"))
         layout.addWidget(save_button)
         return header
+
+    def show_comparison(self) -> None:
+        """Present the original and current result at fitted scale."""
+        if self.original_document is None or self.result_document is None:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Comparativo · Esc para fechar")
+        layout = QHBoxLayout(dialog)
+        for title, document in (
+            ("Imagem original", self.original_document),
+            (self.result_title.text(), self.result_document),
+        ):
+            column = QVBoxLayout()
+            heading = QLabel(title)
+            heading.setObjectName("panelTitle")
+            column.addWidget(heading)
+            canvas = ImageCanvas("")
+            canvas.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            canvas.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            canvas.set_document(document)
+            column.addWidget(canvas, 1)
+            layout.addLayout(column, 1)
+        dialog.showFullScreen()
+        dialog.exec()
 
     def choose_image(self) -> None:
         filename, _ = QFileDialog.getOpenFileName(
@@ -219,6 +249,9 @@ class MainWindow(QMainWindow):
         self.result_title.setText(label)
         self.result_panel.set_document(document)
         self.save_action.setEnabled(document is not None)
+        self.comparison_action.setEnabled(
+            self.original_document is not None and document is not None
+        )
 
     def _set_accessories(self, accessories: Mapping[str, ImageDocument]) -> None:
         self._accessories = dict(accessories)
