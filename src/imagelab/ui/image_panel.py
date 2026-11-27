@@ -26,7 +26,8 @@ class ImagePanel(QFrame):
     def __init__(self, title: str, placeholder: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("imagePanel")
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setMinimumHeight(330)
         self.title_label = QLabel(title)
         self.title_label.setObjectName("panelTitle")
         self.canvas = ImageCanvas(placeholder)
@@ -120,6 +121,7 @@ class ImagePanel(QFrame):
 
 def _metadata_chip(text: str) -> QLabel:
     chip = QLabel(text)
+    chip.setWordWrap(True)
     chip.setObjectName("metadataChip")
     return chip
 

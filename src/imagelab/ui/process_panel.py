@@ -50,6 +50,10 @@ class ProcessPanel(QGroupBox):
         self._processing = False
 
         self.process_combo = ProcessComboBox()
+        self.process_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.process_combo.setMinimumContentsLength(16)
 
         # Força o uso de uma QListView padrão para garantir que as folhas de estilo funcionem
         self.process_combo.setView(QListView())
@@ -71,6 +75,7 @@ class ProcessPanel(QGroupBox):
 
         self.source_label = QLabel("Entrada: carregue uma imagem PNG.")
         self.source_label.setObjectName("sourceHint")
+        self.source_label.setWordWrap(True)
         self.compatibility_label = QLabel("Carregue uma imagem para habilitar os processos.")
         self.compatibility_label.setObjectName("compatibilityHint")
         self.compatibility_label.setWordWrap(True)
@@ -78,6 +83,7 @@ class ProcessPanel(QGroupBox):
         self.description_label.setWordWrap(True)
         self.description_label.setStyleSheet("color: #53627b;")
         self.parameter_form = QFormLayout()
+        self.parameter_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.reset_button = QPushButton("Restaurar padrões")
         self.reset_button.setObjectName("secondaryButton")
         self.reset_button.clicked.connect(self.restore_defaults)

@@ -6,19 +6,23 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QResizeEvent
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QMainWindow,
+    QScrollArea,
     QStatusBar,
     QStyle,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
+from typing_extensions import override
 
 from imagelab.application.processing import ProcessController
 from imagelab.core.catalog import PROCESS_CATALOG
@@ -45,7 +49,7 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle("ImageLab PDI")
         self.resize(1400, 950)
-        self.setMinimumSize(1000, 780)
+        self.setMinimumSize(560, 420)
 
         self.open_action = QAction("Abrir PNG…", self)
         self.open_action.setIcon(
@@ -67,6 +71,7 @@ class MainWindow(QMainWindow):
     def _create_content(self) -> None:
         root = QWidget(self)
         root_layout = QVBoxLayout(root)
+        root_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         root_layout.setContentsMargins(18, 18, 18, 18)
         root_layout.setSpacing(20)
 
@@ -79,6 +84,7 @@ class MainWindow(QMainWindow):
         root_layout.addWidget(self.notice_label)
 
         images_layout = QHBoxLayout()
+        self._images_layout = images_layout
         images_layout.setSpacing(16)
         self.original_panel = ImagePanel(
             "Imagem original", "Carregue um PNG em escala de cinza ou RGB."
@@ -92,6 +98,7 @@ class MainWindow(QMainWindow):
         root_layout.addLayout(images_layout, 2)
 
         controls_layout = QHBoxLayout()
+        self._controls_layout = controls_layout
         self.process_panel = ProcessPanel(PROCESS_CATALOG, self._execute_process)
         self.metrics_view = MetricsView()
         controls_layout.addWidget(self.process_panel, 2)
@@ -100,18 +107,45 @@ class MainWindow(QMainWindow):
 
         self.accessory_view = AccessoryView()
         self.metrics_view.set_accessory_view(self.accessory_view)
-        self.setCentralWidget(root)
+        scroll = QScrollArea(self)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(root)
+        self.setCentralWidget(scroll)
+        self._update_layout_direction()
+
+    @override
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if hasattr(self, "_images_layout"):
+            self._update_layout_direction()
+
+    def _update_layout_direction(self) -> None:
+        direction = (
+            QBoxLayout.Direction.TopToBottom
+            if self.width() < 1150
+            else QBoxLayout.Direction.LeftToRight
+        )
+        self._images_layout.setDirection(direction)
+        self._controls_layout.setDirection(direction)
+        self._header_layout.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if self.width() < 1150
+            else QBoxLayout.Direction.LeftToRight
+        )
 
     def _create_header(self) -> QFrame:
         header = QFrame()
         header.setObjectName("appHeader")
         layout = QHBoxLayout(header)
+        self._header_layout = layout
         layout.setContentsMargins(22, 18, 22, 18)
         title_block = QVBoxLayout()
         title_block.setSpacing(1)
         title = QLabel("ImageLab PDI")
         title.setObjectName("appTitle")
         subtitle = QLabel("Processamento Digital de Imagens")
+        subtitle.setWordWrap(True)
         subtitle.setObjectName("appSubtitle")
         title_block.addWidget(title)
         title_block.addWidget(subtitle)
