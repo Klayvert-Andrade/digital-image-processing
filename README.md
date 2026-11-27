@@ -109,8 +109,10 @@ gradiente, blocos RGB e gradiente ruidoso. Para recriá-las:
 
 Roteiro sugerido para a apresentação:
 
-1. Abra `noisy-gradient.png`; aplique sal e pimenta com densidade `0,15` e, em
-   seguida, mediana `3×3`. Explique por que a mediana remove ruído impulsivo.
+1. Abra `gradient.png` e aplique sal e pimenta com densidade `0,15`. Salve
+   o resultado em um novo PNG, abra esse PNG e aplique mediana `3×3`.
+   Compare a imagem ruidosa com a filtrada e explique por que a mediana
+   remove ruído impulsivo.
 2. Abra `gradient.png`; aplique transformação gama com `gamma=0,5`. Explique a
    diferença entre clarear intensidades baixas e aplicar ganho linear.
 3. Abra `rgb-blocks.png`; execute HSV e explique os canais H, S e V.

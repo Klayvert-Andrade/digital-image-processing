@@ -59,7 +59,7 @@ forma independente; salvar um resultado não altera o arquivo de origem.
 
 | Etapa | Imagem sugerida | Processo e parâmetros | Verificação esperada |
 |---|---|---|---|
-| Ruído impulsivo | `noisy-gradient.png` | Sal e pimenta, densidade `0,15`; depois mediana `3×3` | A mediana reduz pontos pretos/brancos isolados. |
+| Ruído impulsivo | `gradient.png` | Aplique sal e pimenta com densidade `0,15`, salve o resultado em um novo PNG, reabra esse PNG e aplique mediana `3×3`. | A mediana reduz pontos pretos/brancos isolados. |
 | Intensidade | `gradient.png` | Potência: `c=1`, `gamma=0,5` | Intensidades baixas ficam mais claras. |
 | Cor | `rgb-blocks.png` | Decomposição HSV | H, S e V aparecem em abas; H é identificado como circular. |
 | Bordas | `step.png` | Sobel `3×3`, depois Laplaciano `3×3` | A transição vertical produz resposta de borda. |

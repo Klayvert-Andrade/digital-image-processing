@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QStandardItem, QStandardItemModel, QWheelEvent, QBrush, QColor, QFont
+from PySide6.QtGui import QBrush, QColor, QFont, QStandardItem, QStandardItemModel, QWheelEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from typing_extensions import override
 
 from imagelab.core.catalog import ParameterKind, ParameterSpec, ProcessCatalog
 from imagelab.core.models import ImageDocument, ImageMode
@@ -30,6 +31,7 @@ ProcessRequestHandler = Callable[[str, Mapping[str, object]], None]
 class ProcessComboBox(QComboBox):
     """A combo box that ignores mouse wheel scrolling to prevent accidental changes."""
 
+    @override
     def wheelEvent(self, event: QWheelEvent) -> None:
         event.ignore()
 
@@ -48,17 +50,17 @@ class ProcessPanel(QGroupBox):
         self._processing = False
 
         self.process_combo = ProcessComboBox()
-        
+
         # Força o uso de uma QListView padrão para garantir que as folhas de estilo funcionem
         self.process_combo.setView(QListView())
-        
+
         # Estilo para matar o hover nos itens desabilitados (Pontos 1 e 6)
         self.process_combo.setStyleSheet("""
             QComboBox QAbstractItemView::item:disabled:hover {
                 background-color: transparent;
             }
         """)
-        
+
         # Estilo aplicado para aumentar a hitbox das setinhas (Ponto 2)
         self.setStyleSheet("""
             QSpinBox::up-button, QDoubleSpinBox::up-button,
@@ -123,8 +125,12 @@ class ProcessPanel(QGroupBox):
             control.setValue(float(value))
         elif isinstance(control, QCheckBox) and isinstance(value, bool):
             control.setChecked(value)
-        elif isinstance(control, QComboBox) and isinstance(value, str):
-            index = control.findData(value)
+        elif (
+            isinstance(control, QComboBox)
+            and isinstance(value, (str, int))
+            and not isinstance(value, bool)
+        ):
+            index = control.findText(str(value))
             if index >= 0:
                 control.setCurrentIndex(index)
         else:
@@ -159,7 +165,7 @@ class ProcessPanel(QGroupBox):
         selected_index: int | None = None
         first_compatible_index: int | None = None
         current_category: str | None = None
-        
+
         for definition in self._catalog.all():
             if definition.category != current_category:
                 category = QStandardItem(definition.category)
@@ -171,26 +177,26 @@ class ProcessPanel(QGroupBox):
                 category.setForeground(QBrush(QColor("#aab9cc")))
                 model.appendRow(category)
                 current_category = definition.category
-                
+
             item = QStandardItem(f"   {definition.label}")
             item.setData(definition.identifier, Qt.ItemDataRole.UserRole)
             compatible = self._mode is not None and self._mode in definition.compatible_modes
-            
+
             if not compatible:
                 item.setFlags(Qt.ItemFlag.NoItemFlags)
             else:
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-                
+
             entry_index = model.rowCount()
             model.appendRow(item)
             if compatible and first_compatible_index is None:
                 first_compatible_index = entry_index
             if definition.identifier == selected_identifier and compatible:
                 selected_index = entry_index
-                
+
         if selected_index is None:
             selected_index = first_compatible_index if first_compatible_index is not None else 0
-            
+
         self.process_combo.blockSignals(True)
         self.process_combo.setModel(model)
         self.process_combo.setCurrentIndex(selected_index)
@@ -261,10 +267,10 @@ class ProcessPanel(QGroupBox):
             return boolean_control
         if parameter.kind is ParameterKind.CHOICE:
             choice_control = QComboBox()
-            choice_control.setView(QListView()) # Mantém a nossa correção de hover
+            choice_control.setView(QListView())
             for choice in parameter.choices:
-                choice_control.addItem(choice, choice)
-            index = choice_control.findData(str(parameter.default))
+                choice_control.addItem(str(choice), choice)
+            index = choice_control.findData(parameter.default)
             if index >= 0:
                 choice_control.setCurrentIndex(index)
             return choice_control
