@@ -218,7 +218,13 @@ class MainWindow(QMainWindow):
         self.process_panel.set_processing(True)
         self.open_action.setEnabled(False)
         self.statusBar().showMessage("Processando imagem original…")
-        worker = ProcessingWorker(self._controller, self.original_document, identifier, parameters)
+        worker = ProcessingWorker(
+            self._controller,
+            self.original_document,
+            identifier,
+            parameters,
+            channel=self.process_panel.selected_channel,
+        )
         self._worker = worker
         worker.succeeded.connect(self._show_execution)
         worker.failed.connect(self._show_error)

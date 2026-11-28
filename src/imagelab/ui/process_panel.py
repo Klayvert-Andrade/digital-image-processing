@@ -54,6 +54,13 @@ class ProcessPanel(QGroupBox):
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         self.process_combo.setMinimumContentsLength(16)
+        self.channel_label = QLabel("EXTRA — Canal RGB")
+        self.channel_combo = ProcessComboBox()
+        self.channel_combo.addItem("Todos os canais (padrão)", None)
+        for channel in ("R", "G", "B"):
+            self.channel_combo.addItem(f"Somente {channel}", channel)
+        self.channel_combo.setToolTip("Altera o canal escolhido e preserva os outros dois.")
+        self.channel_combo.currentIndexChanged.connect(self._on_channel_changed)
 
         # Força o uso de uma QListView padrão para garantir que as folhas de estilo funcionem
         self.process_combo.setView(QListView())
@@ -93,6 +100,8 @@ class ProcessPanel(QGroupBox):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.process_combo)
+        layout.addWidget(self.channel_label)
+        layout.addWidget(self.channel_combo)
         layout.addWidget(self.source_label)
         layout.addWidget(self.compatibility_label)
         layout.addWidget(self.description_label)
@@ -110,6 +119,11 @@ class ProcessPanel(QGroupBox):
     def set_image(self, document: ImageDocument | None) -> None:
         """Refresh per-process compatibility for the currently loaded original image."""
         self._mode = document.mode if document is not None else None
+        self.channel_combo.blockSignals(True)
+        self.channel_combo.setCurrentIndex(0)
+        self.channel_combo.blockSignals(False)
+        self.channel_label.setVisible(self._mode is ImageMode.RGB)
+        self.channel_combo.setVisible(self._mode is ImageMode.RGB)
         self.source_label.setText(
             "Entrada: imagem original carregada."
             if document is not None
@@ -117,6 +131,18 @@ class ProcessPanel(QGroupBox):
         )
         self._populate_catalog()
         self._refresh()
+
+    @property
+    def selected_channel(self) -> str | None:
+        value = self.channel_combo.currentData()
+        return value if self._mode is ImageMode.RGB and isinstance(value, str) else None
+
+    def _on_channel_changed(self, _: int) -> None:
+        self._populate_catalog()
+        self._refresh()
+
+    def _effective_mode(self) -> ImageMode | None:
+        return ImageMode.GRAYSCALE if self.selected_channel else self._mode
 
     def set_processing(self, processing: bool) -> None:
         """Make the currently visible controls reflect worker activity."""
@@ -187,7 +213,7 @@ class ProcessPanel(QGroupBox):
 
             item = QStandardItem(f"   {definition.label}")
             item.setData(definition.identifier, Qt.ItemDataRole.UserRole)
-            compatible = self._mode is not None and self._mode in definition.compatible_modes
+            compatible = self._effective_mode() in definition.compatible_modes
 
             if not compatible:
                 item.setFlags(Qt.ItemFlag.NoItemFlags)
@@ -213,6 +239,9 @@ class ProcessPanel(QGroupBox):
         self._refresh()
 
     def _refresh(self) -> None:
+        self.channel_label.setVisible(self._mode is ImageMode.RGB)
+        self.channel_combo.setVisible(self._mode is ImageMode.RGB)
+        self.channel_combo.setEnabled(not self._processing)
         identifier = self._selected_identifier()
         if identifier is None:
             self.execute_button.setEnabled(False)
@@ -229,7 +258,7 @@ class ProcessPanel(QGroupBox):
             self.execute_button.setEnabled(False)
             self.reset_button.setEnabled(False)
             self.compatibility_label.setText("Carregue uma imagem para habilitar os processos.")
-        elif self._mode not in definition.compatible_modes:
+        elif self._effective_mode() not in definition.compatible_modes:
             self.execute_button.setEnabled(False)
             self.reset_button.setEnabled(False)
             self.compatibility_label.setText(
@@ -238,7 +267,12 @@ class ProcessPanel(QGroupBox):
         else:
             self.execute_button.setEnabled(not self._processing)
             self.reset_button.setEnabled(not self._processing)
-            self.compatibility_label.setText(f"Compatível · {self._mode.label}")
+            target = (
+                f"Canal {self.selected_channel} (EXTRA)"
+                if self.selected_channel
+                else self._mode.label
+            )
+            self.compatibility_label.setText(f"Compatível · {target}")
         self.process_combo.setEnabled(not self._processing)
         for control in self._controls.values():
             control.setEnabled(not self._processing)

@@ -57,6 +57,18 @@ O procedimento detalhado de operação, demonstração e validação está em
 
 ## Processos e compatibilidade
 
+### EXTRA — Edição individual dos canais RGB
+
+Ao carregar um PNG RGB, o seletor **EXTRA — Canal RGB** permite escolher
+**Somente R**, **Somente G** ou **Somente B**. Selecione o canal, o processo
+e seus parâmetros e clique em **Processar**. O resultado é uma imagem RGB
+com apenas o canal escolhido alterado. Os outros dois canais são preservados.
+Os processos disponíveis são aqueles compatíveis com o canal em tons de cinza,
+incluindo limiarização e equalização. Histogramas e acessórios correspondem ao
+canal processado. **Todos os canais (padrão)** restaura o processamento habitual.
+Cada execução usa a imagem original carregada. Para editar outro canal sobre
+um resultado anterior, salve o resultado e reabra esse PNG.
+
 | Categoria | Processos | Modos |
 |---|---|---|
 | Decomposições | RGB; HSV convencional | RGB |
