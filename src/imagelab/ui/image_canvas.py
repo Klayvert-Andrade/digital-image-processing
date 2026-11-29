@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QEvent, QObject, QPointF, Qt, Signal
 from PySide6.QtGui import QImage, QMouseEvent, QPixmap, QResizeEvent, QWheelEvent
-from PySide6.QtWidgets import QLabel, QScrollArea
+from PySide6.QtWidgets import QAbstractScrollArea, QLabel, QScrollArea, QSizePolicy
 from typing_extensions import override
 
 from imagelab.core.models import ImageDocument, ImageMode
@@ -31,10 +31,12 @@ class ImageCanvas(QScrollArea):
         self.setWidget(self._image_label)
         self.setWidgetResizable(False)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setMinimumSize(260, 220)
+        self.setMinimumSize(200, 140)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustIgnored)
         self.setStyleSheet(
-            "QScrollArea { background: #171b22; border: 1px solid #394150; border-radius: 8px; }"
-            "QLabel { color: #b8c2d1; padding: 12px; }"
+            "QScrollArea { background: #f3f6fc; border: 1px dashed #cbd5e1; border-radius: 10px; }"
+            "QLabel { color: #53627b; background: transparent; padding: 0; }"
         )
 
     def alignment(self) -> Qt.AlignmentFlag:
@@ -90,14 +92,30 @@ class ImageCanvas(QScrollArea):
 
     @override
     def wheelEvent(self, event: QWheelEvent) -> None:
-        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            if event.angleDelta().y() > 0:
-                self.zoom_in()
-            elif event.angleDelta().y() < 0:
-                self.zoom_out()
-            event.accept()
+        delta = event.angleDelta().y()
+        if self._source_pixmap is None or delta == 0:
+            event.ignore()
             return
-        super().wheelEvent(event)
+        cursor = event.position().toPoint()
+        before = self._image_label.mapFrom(self.viewport(), cursor)
+        old_zoom = self._zoom
+        self._fit_mode = False
+        self._set_zoom(self._zoom * 1.25 ** (delta / 120))
+        ratio = self._zoom / old_zoom
+        after = self._image_label.mapTo(self.viewport(), before)
+        self.horizontalScrollBar().setValue(
+            self.horizontalScrollBar().value()
+            + after.x()
+            - cursor.x()
+            + round(before.x() * (ratio - 1))
+        )
+        self.verticalScrollBar().setValue(
+            self.verticalScrollBar().value()
+            + after.y()
+            - cursor.y()
+            + round(before.y() * (ratio - 1))
+        )
+        event.accept()
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:

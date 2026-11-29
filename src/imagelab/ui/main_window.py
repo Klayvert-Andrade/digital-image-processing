@@ -6,25 +6,31 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QResizeEvent
 from PySide6.QtWidgets import (
+    QBoxLayout,
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QMainWindow,
+    QScrollArea,
     QStatusBar,
     QStyle,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
+from typing_extensions import override
 
 from imagelab.application.processing import ProcessController
 from imagelab.core.catalog import PROCESS_CATALOG
 from imagelab.core.models import ImageDocument
 from imagelab.infrastructure.image_io import ImageLoadError, ImageSaveError, load_png, save_png
 from imagelab.ui.accessory_view import AccessoryView
+from imagelab.ui.image_canvas import ImageCanvas
 from imagelab.ui.image_panel import ImagePanel
 from imagelab.ui.metrics_view import MetricsView
 from imagelab.ui.process_panel import ProcessPanel
@@ -44,8 +50,8 @@ class MainWindow(QMainWindow):
         self._controller = ProcessController(PROCESS_CATALOG)
 
         self.setWindowTitle("ImageLab PDI")
-        self.resize(1280, 720)
-        self.setMinimumSize(900, 600)
+        self.resize(1400, 950)
+        self.setMinimumSize(560, 420)
 
         self.open_action = QAction("Abrir PNG…", self)
         self.open_action.setIcon(
@@ -58,6 +64,9 @@ class MainWindow(QMainWindow):
         )
         self.save_action.triggered.connect(self.choose_export_path)
         self.save_action.setEnabled(False)
+        self.comparison_action = QAction("Comparativo", self)
+        self.comparison_action.setEnabled(False)
+        self.comparison_action.triggered.connect(self.show_comparison)
         self._create_content()
 
         status_bar = QStatusBar(self)
@@ -67,8 +76,9 @@ class MainWindow(QMainWindow):
     def _create_content(self) -> None:
         root = QWidget(self)
         root_layout = QVBoxLayout(root)
+        root_layout.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         root_layout.setContentsMargins(18, 18, 18, 18)
-        root_layout.setSpacing(12)
+        root_layout.setSpacing(20)
 
         root_layout.addWidget(self._create_header())
 
@@ -79,6 +89,7 @@ class MainWindow(QMainWindow):
         root_layout.addWidget(self.notice_label)
 
         images_layout = QHBoxLayout()
+        self._images_layout = images_layout
         images_layout.setSpacing(16)
         self.original_panel = ImagePanel(
             "Imagem original", "Carregue um PNG em escala de cinza ou RGB."
@@ -89,29 +100,57 @@ class MainWindow(QMainWindow):
         self.result_title = self.result_panel.title_label
         images_layout.addWidget(self.original_panel, 1)
         images_layout.addWidget(self.result_panel, 1)
-        root_layout.addLayout(images_layout, 1)
+        root_layout.addLayout(images_layout, 2)
 
         controls_layout = QHBoxLayout()
+        self._controls_layout = controls_layout
         self.process_panel = ProcessPanel(PROCESS_CATALOG, self._execute_process)
         self.metrics_view = MetricsView()
-        controls_layout.addWidget(self.process_panel, 1)
-        controls_layout.addWidget(self.metrics_view, 2)
-        root_layout.addLayout(controls_layout)
+        controls_layout.addWidget(self.process_panel, 2)
+        controls_layout.addWidget(self.metrics_view, 3)
+        root_layout.addLayout(controls_layout, 1)
 
         self.accessory_view = AccessoryView()
         self.metrics_view.set_accessory_view(self.accessory_view)
-        self.setCentralWidget(root)
+        scroll = QScrollArea(self)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(root)
+        self.setCentralWidget(scroll)
+        self._update_layout_direction()
+
+    @override
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if hasattr(self, "_images_layout"):
+            self._update_layout_direction()
+
+    def _update_layout_direction(self) -> None:
+        direction = (
+            QBoxLayout.Direction.TopToBottom
+            if self.width() < 1150
+            else QBoxLayout.Direction.LeftToRight
+        )
+        self._images_layout.setDirection(direction)
+        self._controls_layout.setDirection(direction)
+        self._header_layout.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if self.width() < 1150
+            else QBoxLayout.Direction.LeftToRight
+        )
 
     def _create_header(self) -> QFrame:
         header = QFrame()
         header.setObjectName("appHeader")
         layout = QHBoxLayout(header)
-        layout.setContentsMargins(16, 12, 16, 12)
+        self._header_layout = layout
+        layout.setContentsMargins(22, 18, 22, 18)
         title_block = QVBoxLayout()
         title_block.setSpacing(1)
         title = QLabel("ImageLab PDI")
         title.setObjectName("appTitle")
         subtitle = QLabel("Processamento Digital de Imagens")
+        subtitle.setWordWrap(True)
         subtitle.setObjectName("appSubtitle")
         title_block.addWidget(title)
         title_block.addWidget(subtitle)
@@ -120,8 +159,33 @@ class MainWindow(QMainWindow):
         open_button = _action_button(self.open_action, "secondaryAction")
         save_button = _action_button(self.save_action, "primaryAction")
         layout.addWidget(open_button)
+        layout.addWidget(_action_button(self.comparison_action, "secondaryAction"))
         layout.addWidget(save_button)
         return header
+
+    def show_comparison(self) -> None:
+        """Present the original and current result at fitted scale."""
+        if self.original_document is None or self.result_document is None:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Comparativo · Esc para fechar")
+        layout = QHBoxLayout(dialog)
+        for title, document in (
+            ("Imagem original", self.original_document),
+            (self.result_title.text(), self.result_document),
+        ):
+            column = QVBoxLayout()
+            heading = QLabel(title)
+            heading.setObjectName("panelTitle")
+            column.addWidget(heading)
+            canvas = ImageCanvas("")
+            canvas.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            canvas.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            canvas.set_document(document)
+            column.addWidget(canvas, 1)
+            layout.addLayout(column, 1)
+        dialog.showFullScreen()
+        dialog.exec()
 
     def choose_image(self) -> None:
         filename, _ = QFileDialog.getOpenFileName(
@@ -154,7 +218,13 @@ class MainWindow(QMainWindow):
         self.process_panel.set_processing(True)
         self.open_action.setEnabled(False)
         self.statusBar().showMessage("Processando imagem original…")
-        worker = ProcessingWorker(self._controller, self.original_document, identifier, parameters)
+        worker = ProcessingWorker(
+            self._controller,
+            self.original_document,
+            identifier,
+            parameters,
+            channel=self.process_panel.selected_channel,
+        )
         self._worker = worker
         worker.succeeded.connect(self._show_execution)
         worker.failed.connect(self._show_error)
@@ -185,6 +255,9 @@ class MainWindow(QMainWindow):
         self.result_title.setText(label)
         self.result_panel.set_document(document)
         self.save_action.setEnabled(document is not None)
+        self.comparison_action.setEnabled(
+            self.original_document is not None and document is not None
+        )
 
     def _set_accessories(self, accessories: Mapping[str, ImageDocument]) -> None:
         self._accessories = dict(accessories)

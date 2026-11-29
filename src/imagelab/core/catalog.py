@@ -42,7 +42,7 @@ class ParameterSpec:
     minimum: float | int | None = None
     maximum: float | int | None = None
     unit: str | None = None
-    choices: tuple[str, ...] = ()
+    choices: tuple[int | str, ...] = ()
 
     def validate(self, value: object) -> ParameterValue:
         """Validate and normalize one externally supplied parameter value."""
@@ -59,10 +59,12 @@ class ParameterSpec:
             if not isinstance(value, bool):
                 raise CatalogValidationError(f"{self.label} deve ser verdadeiro ou falso.")
             return value
-        if not isinstance(value, str) or value not in self.choices:
-            choices = ", ".join(self.choices)
-            raise CatalogValidationError(f"{self.label} deve ser uma das opções: {choices}.")
-        return value
+        if not isinstance(value, bool) and isinstance(value, (Integral, str)):
+            for choice in self.choices:
+                if value == choice or value == str(choice):
+                    return choice
+        choices = ", ".join(map(str, self.choices))
+        raise CatalogValidationError(f"{self.label} deve ser uma das opções: {choices}.")
 
     def _validate_number(self, value: int | float) -> int | float:
         if self.minimum is not None and value < self.minimum:
@@ -317,8 +319,9 @@ def _impulse_noise_executor(kind: ImpulseKind) -> ProcessExecutor:
 
     return execute
 
-_WINDOWS_3_TO_31 = tuple(str(i) for i in range(3, 33, 2))
-_WINDOWS_3_TO_7 = ("3", "5", "7")
+
+_WINDOWS_3_TO_31 = tuple(range(3, 32, 2))
+_WINDOWS_3_TO_7 = (3, 5, 7)
 
 PROCESS_CATALOG = ProcessCatalog(
     (
@@ -472,7 +475,9 @@ PROCESS_CATALOG = ProcessCatalog(
             category="Realce e bordas",
             compatible_modes=frozenset({ImageMode.GRAYSCALE, ImageMode.RGB}),
             parameters=(
-                ParameterSpec("window", "Janela", ParameterKind.CHOICE, "3", choices=_WINDOWS_3_TO_31, unit="px"),
+                ParameterSpec(
+                    "window", "Janela", ParameterKind.CHOICE, 3, choices=_WINDOWS_3_TO_31, unit="px"
+                ),
                 ParameterSpec("sigma", "Sigma", ParameterKind.NUMBER, 1.0, 0.001, 100, "px"),
                 ParameterSpec("gain", "Ganho", ParameterKind.NUMBER, 1.0, 0, 100),
             ),
@@ -483,7 +488,11 @@ PROCESS_CATALOG = ProcessCatalog(
             label="Laplaciano",
             category="Realce e bordas",
             compatible_modes=frozenset({ImageMode.GRAYSCALE, ImageMode.RGB}),
-            parameters=(ParameterSpec("window", "Janela", ParameterKind.CHOICE, "3", choices=_WINDOWS_3_TO_7, unit="px"),),
+            parameters=(
+                ParameterSpec(
+                    "window", "Janela", ParameterKind.CHOICE, 3, choices=_WINDOWS_3_TO_7, unit="px"
+                ),
+            ),
             executor=_laplacian_executor,
         ),
         ProcessDefinition(
@@ -491,7 +500,11 @@ PROCESS_CATALOG = ProcessCatalog(
             label="Sobel",
             category="Realce e bordas",
             compatible_modes=frozenset({ImageMode.GRAYSCALE, ImageMode.RGB}),
-            parameters=(ParameterSpec("window", "Janela", ParameterKind.CHOICE, "3", choices=_WINDOWS_3_TO_7, unit="px"),),
+            parameters=(
+                ParameterSpec(
+                    "window", "Janela", ParameterKind.CHOICE, 3, choices=_WINDOWS_3_TO_7, unit="px"
+                ),
+            ),
             executor=_sobel_executor,
         ),
         ProcessDefinition(
@@ -501,7 +514,12 @@ PROCESS_CATALOG = ProcessCatalog(
             compatible_modes=frozenset({ImageMode.GRAYSCALE, ImageMode.RGB}),
             parameters=(
                 ParameterSpec(
-                    "maximum_window", "Janela máxima", ParameterKind.CHOICE, "7", choices=_WINDOWS_3_TO_31, unit="px"
+                    "maximum_window",
+                    "Janela máxima",
+                    ParameterKind.CHOICE,
+                    7,
+                    choices=_WINDOWS_3_TO_31,
+                    unit="px",
                 ),
             ),
             executor=_adaptive_median_executor,
@@ -511,7 +529,11 @@ PROCESS_CATALOG = ProcessCatalog(
             label="Filtro de mediana",
             category="Filtros espaciais",
             compatible_modes=frozenset({ImageMode.GRAYSCALE, ImageMode.RGB}),
-            parameters=(ParameterSpec("window", "Janela", ParameterKind.CHOICE, "3", choices=_WINDOWS_3_TO_31, unit="px"),),
+            parameters=(
+                ParameterSpec(
+                    "window", "Janela", ParameterKind.CHOICE, 3, choices=_WINDOWS_3_TO_31, unit="px"
+                ),
+            ),
             executor=_order_filter_executor("median"),
         ),
         ProcessDefinition(
@@ -519,7 +541,11 @@ PROCESS_CATALOG = ProcessCatalog(
             label="Filtro mínimo",
             category="Filtros espaciais",
             compatible_modes=frozenset({ImageMode.GRAYSCALE, ImageMode.RGB}),
-            parameters=(ParameterSpec("window", "Janela", ParameterKind.CHOICE, "3", choices=_WINDOWS_3_TO_31, unit="px"),),
+            parameters=(
+                ParameterSpec(
+                    "window", "Janela", ParameterKind.CHOICE, 3, choices=_WINDOWS_3_TO_31, unit="px"
+                ),
+            ),
             executor=_order_filter_executor("minimum"),
         ),
         ProcessDefinition(
@@ -527,7 +553,11 @@ PROCESS_CATALOG = ProcessCatalog(
             label="Filtro máximo",
             category="Filtros espaciais",
             compatible_modes=frozenset({ImageMode.GRAYSCALE, ImageMode.RGB}),
-            parameters=(ParameterSpec("window", "Janela", ParameterKind.CHOICE, "3", choices=_WINDOWS_3_TO_31, unit="px"),),
+            parameters=(
+                ParameterSpec(
+                    "window", "Janela", ParameterKind.CHOICE, 3, choices=_WINDOWS_3_TO_31, unit="px"
+                ),
+            ),
             executor=_order_filter_executor("maximum"),
         ),
         ProcessDefinition(
@@ -536,7 +566,9 @@ PROCESS_CATALOG = ProcessCatalog(
             category="Filtros espaciais",
             compatible_modes=frozenset({ImageMode.GRAYSCALE, ImageMode.RGB}),
             parameters=(
-                ParameterSpec("window", "Janela", ParameterKind.CHOICE, "3", choices=_WINDOWS_3_TO_31, unit="px"),
+                ParameterSpec(
+                    "window", "Janela", ParameterKind.CHOICE, 3, choices=_WINDOWS_3_TO_31, unit="px"
+                ),
                 ParameterSpec("sigma", "Sigma", ParameterKind.NUMBER, 1.0, 0.001, 100, "px"),
             ),
             executor=_gaussian_blur_executor,

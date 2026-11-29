@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QSlider,
     QToolButton,
     QVBoxLayout,
@@ -24,9 +26,19 @@ class ImagePanel(QFrame):
     def __init__(self, title: str, placeholder: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("imagePanel")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setMinimumHeight(330)
         self.title_label = QLabel(title)
         self.title_label.setObjectName("panelTitle")
         self.canvas = ImageCanvas(placeholder)
+        self._document: ImageDocument | None = None
+        self.fullscreen_button = QPushButton("Tela cheia")
+        self.fullscreen_button.setObjectName("secondaryButton")
+        self.fullscreen_button.setToolTip(
+            "Abrir imagem em tela cheia · roda para zoom · Esc para sair"
+        )
+        self.fullscreen_button.setEnabled(False)
+        self.fullscreen_button.clicked.connect(self._show_fullscreen)
         self.mode_chip = _metadata_chip("Nenhuma imagem")
         self.dimensions_chip = _metadata_chip("—")
         self.fit_button = QPushButton("Ajustar")
@@ -69,10 +81,13 @@ class ImagePanel(QFrame):
         metadata.addWidget(self.mode_chip)
         metadata.addWidget(self.dimensions_chip)
         metadata.addStretch()
+        metadata.addWidget(self.fullscreen_button)
         layout.addLayout(metadata)
 
     def set_document(self, document: ImageDocument | None) -> None:
         """Update the card as one visual state transition."""
+        self._document = document
+        self.fullscreen_button.setEnabled(document is not None)
         self.canvas.set_document(document)
         if document is None:
             self.mode_chip.setText("Nenhuma imagem")
@@ -80,6 +95,19 @@ class ImagePanel(QFrame):
             return
         self.mode_chip.setText(document.mode.label)
         self.dimensions_chip.setText(document.dimensions_label)
+
+    def _show_fullscreen(self) -> None:
+        if self._document is None:
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.title_label.text())
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(0, 0, 0, 0)
+        canvas = ImageCanvas("")
+        layout.addWidget(canvas)
+        canvas.set_document(self._document)
+        dialog.showFullScreen()
+        dialog.exec()
 
     def _set_zoom_display(self, percentage: int) -> None:
         self.zoom_label.setText(f"{percentage}%")
@@ -93,6 +121,7 @@ class ImagePanel(QFrame):
 
 def _metadata_chip(text: str) -> QLabel:
     chip = QLabel(text)
+    chip.setWordWrap(True)
     chip.setObjectName("metadataChip")
     return chip
 

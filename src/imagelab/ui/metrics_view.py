@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFrame,
     QGroupBox,
@@ -29,9 +30,11 @@ class MetricsView(QGroupBox):
         self.content_label = QLabel(_EMPTY_METRICS_MESSAGE)
         self.content_label.setObjectName("metricsEmptyState")
         self.content_label.setWordWrap(True)
-        self.content_label.setStyleSheet("color: #aab9cc;")
-        self.original_card = MetricCard("Original", "#62a7ff")
-        self.result_card = MetricCard("Resultado", "#76e59d")
+        self.content_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.content_label.setMinimumHeight(90)
+        self.content_label.setStyleSheet("color: #61708b;")
+        self.original_card = MetricCard("Original", "#1478f5")
+        self.result_card = MetricCard("Resultado", "#187243")
         self.duration_label = QLabel("")
         self.duration_label.setObjectName("durationLabel")
         self.duration_label.setVisible(False)

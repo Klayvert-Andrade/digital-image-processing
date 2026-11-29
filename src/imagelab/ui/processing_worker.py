@@ -29,17 +29,21 @@ class ProcessingWorker(QThread):
         document: ImageDocument,
         identifier: str,
         parameters: Mapping[str, object],
+        channel: str | None = None,
     ) -> None:
         super().__init__()
         self._controller = controller
         self._document = document
         self._identifier = identifier
         self._parameters = dict(parameters)
+        self._channel = channel
 
     def run(self) -> None:
         """Run outside the main Qt thread and never expose an exception to the user."""
         try:
-            report = self._controller.execute(self._document, self._identifier, self._parameters)
+            report = self._controller.execute(
+                self._document, self._identifier, self._parameters, channel=self._channel
+            )
         except ProcessValidationError as error:
             self.failed.emit(str(error))
         except Exception:

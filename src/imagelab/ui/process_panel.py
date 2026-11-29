@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QStandardItem, QStandardItemModel, QWheelEvent, QBrush, QColor, QFont
+from PySide6.QtGui import QBrush, QColor, QFont, QStandardItem, QStandardItemModel, QWheelEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from typing_extensions import override
 
 from imagelab.core.catalog import ParameterKind, ParameterSpec, ProcessCatalog
 from imagelab.core.models import ImageDocument, ImageMode
@@ -30,6 +31,7 @@ ProcessRequestHandler = Callable[[str, Mapping[str, object]], None]
 class ProcessComboBox(QComboBox):
     """A combo box that ignores mouse wheel scrolling to prevent accidental changes."""
 
+    @override
     def wheelEvent(self, event: QWheelEvent) -> None:
         event.ignore()
 
@@ -38,7 +40,7 @@ class ProcessPanel(QGroupBox):
     """A reusable UI projection of the canonical process catalog."""
 
     def __init__(self, catalog: ProcessCatalog, on_execute: ProcessRequestHandler) -> None:
-        super().__init__("Processo")
+        super().__init__("Processamento")
         self._catalog = catalog
         self._on_execute = on_execute
         self._mode: ImageMode | None = None
@@ -48,17 +50,28 @@ class ProcessPanel(QGroupBox):
         self._processing = False
 
         self.process_combo = ProcessComboBox()
-        
+        self.process_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.process_combo.setMinimumContentsLength(16)
+        self.channel_label = QLabel("EXTRA — Canal RGB")
+        self.channel_combo = ProcessComboBox()
+        self.channel_combo.addItem("Todos os canais (padrão)", None)
+        for channel in ("R", "G", "B"):
+            self.channel_combo.addItem(f"Somente {channel}", channel)
+        self.channel_combo.setToolTip("Altera o canal escolhido e preserva os outros dois.")
+        self.channel_combo.currentIndexChanged.connect(self._on_channel_changed)
+
         # Força o uso de uma QListView padrão para garantir que as folhas de estilo funcionem
         self.process_combo.setView(QListView())
-        
+
         # Estilo para matar o hover nos itens desabilitados (Pontos 1 e 6)
         self.process_combo.setStyleSheet("""
             QComboBox QAbstractItemView::item:disabled:hover {
                 background-color: transparent;
             }
         """)
-        
+
         # Estilo aplicado para aumentar a hitbox das setinhas (Ponto 2)
         self.setStyleSheet("""
             QSpinBox::up-button, QDoubleSpinBox::up-button,
@@ -69,13 +82,15 @@ class ProcessPanel(QGroupBox):
 
         self.source_label = QLabel("Entrada: carregue uma imagem PNG.")
         self.source_label.setObjectName("sourceHint")
+        self.source_label.setWordWrap(True)
         self.compatibility_label = QLabel("Carregue uma imagem para habilitar os processos.")
         self.compatibility_label.setObjectName("compatibilityHint")
         self.compatibility_label.setWordWrap(True)
         self.description_label = QLabel("")
         self.description_label.setWordWrap(True)
-        self.description_label.setStyleSheet("color: #aab4c2;")
+        self.description_label.setStyleSheet("color: #53627b;")
         self.parameter_form = QFormLayout()
+        self.parameter_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.reset_button = QPushButton("Restaurar padrões")
         self.reset_button.setObjectName("secondaryButton")
         self.reset_button.clicked.connect(self.restore_defaults)
@@ -85,10 +100,13 @@ class ProcessPanel(QGroupBox):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.process_combo)
+        layout.addWidget(self.channel_label)
+        layout.addWidget(self.channel_combo)
         layout.addWidget(self.source_label)
         layout.addWidget(self.compatibility_label)
         layout.addWidget(self.description_label)
         layout.addLayout(self.parameter_form)
+        layout.addStretch()
         actions = QHBoxLayout()
         actions.addWidget(self.reset_button)
         actions.addWidget(self.execute_button)
@@ -101,6 +119,11 @@ class ProcessPanel(QGroupBox):
     def set_image(self, document: ImageDocument | None) -> None:
         """Refresh per-process compatibility for the currently loaded original image."""
         self._mode = document.mode if document is not None else None
+        self.channel_combo.blockSignals(True)
+        self.channel_combo.setCurrentIndex(0)
+        self.channel_combo.blockSignals(False)
+        self.channel_label.setVisible(self._mode is ImageMode.RGB)
+        self.channel_combo.setVisible(self._mode is ImageMode.RGB)
         self.source_label.setText(
             "Entrada: imagem original carregada."
             if document is not None
@@ -108,6 +131,18 @@ class ProcessPanel(QGroupBox):
         )
         self._populate_catalog()
         self._refresh()
+
+    @property
+    def selected_channel(self) -> str | None:
+        value = self.channel_combo.currentData()
+        return value if self._mode is ImageMode.RGB and isinstance(value, str) else None
+
+    def _on_channel_changed(self, _: int) -> None:
+        self._populate_catalog()
+        self._refresh()
+
+    def _effective_mode(self) -> ImageMode | None:
+        return ImageMode.GRAYSCALE if self.selected_channel else self._mode
 
     def set_processing(self, processing: bool) -> None:
         """Make the currently visible controls reflect worker activity."""
@@ -123,8 +158,12 @@ class ProcessPanel(QGroupBox):
             control.setValue(float(value))
         elif isinstance(control, QCheckBox) and isinstance(value, bool):
             control.setChecked(value)
-        elif isinstance(control, QComboBox) and isinstance(value, str):
-            index = control.findData(value)
+        elif (
+            isinstance(control, QComboBox)
+            and isinstance(value, (str, int))
+            and not isinstance(value, bool)
+        ):
+            index = control.findText(str(value))
             if index >= 0:
                 control.setCurrentIndex(index)
         else:
@@ -159,7 +198,7 @@ class ProcessPanel(QGroupBox):
         selected_index: int | None = None
         first_compatible_index: int | None = None
         current_category: str | None = None
-        
+
         for definition in self._catalog.all():
             if definition.category != current_category:
                 category = QStandardItem(definition.category)
@@ -168,29 +207,29 @@ class ProcessPanel(QGroupBox):
                 font = QFont()
                 font.setBold(True)
                 category.setFont(font)
-                category.setForeground(QBrush(QColor("#aab9cc")))
+                category.setForeground(QBrush(QColor("#61708b")))
                 model.appendRow(category)
                 current_category = definition.category
-                
+
             item = QStandardItem(f"   {definition.label}")
             item.setData(definition.identifier, Qt.ItemDataRole.UserRole)
-            compatible = self._mode is not None and self._mode in definition.compatible_modes
-            
+            compatible = self._effective_mode() in definition.compatible_modes
+
             if not compatible:
                 item.setFlags(Qt.ItemFlag.NoItemFlags)
             else:
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-                
+
             entry_index = model.rowCount()
             model.appendRow(item)
             if compatible and first_compatible_index is None:
                 first_compatible_index = entry_index
             if definition.identifier == selected_identifier and compatible:
                 selected_index = entry_index
-                
+
         if selected_index is None:
             selected_index = first_compatible_index if first_compatible_index is not None else 0
-            
+
         self.process_combo.blockSignals(True)
         self.process_combo.setModel(model)
         self.process_combo.setCurrentIndex(selected_index)
@@ -200,6 +239,9 @@ class ProcessPanel(QGroupBox):
         self._refresh()
 
     def _refresh(self) -> None:
+        self.channel_label.setVisible(self._mode is ImageMode.RGB)
+        self.channel_combo.setVisible(self._mode is ImageMode.RGB)
+        self.channel_combo.setEnabled(not self._processing)
         identifier = self._selected_identifier()
         if identifier is None:
             self.execute_button.setEnabled(False)
@@ -216,7 +258,7 @@ class ProcessPanel(QGroupBox):
             self.execute_button.setEnabled(False)
             self.reset_button.setEnabled(False)
             self.compatibility_label.setText("Carregue uma imagem para habilitar os processos.")
-        elif self._mode not in definition.compatible_modes:
+        elif self._effective_mode() not in definition.compatible_modes:
             self.execute_button.setEnabled(False)
             self.reset_button.setEnabled(False)
             self.compatibility_label.setText(
@@ -225,7 +267,12 @@ class ProcessPanel(QGroupBox):
         else:
             self.execute_button.setEnabled(not self._processing)
             self.reset_button.setEnabled(not self._processing)
-            self.compatibility_label.setText(f"Compatível · {self._mode.label}")
+            target = (
+                f"Canal {self.selected_channel} (EXTRA)"
+                if self.selected_channel
+                else self._mode.label
+            )
+            self.compatibility_label.setText(f"Compatível · {target}")
         self.process_combo.setEnabled(not self._processing)
         for control in self._controls.values():
             control.setEnabled(not self._processing)
@@ -261,10 +308,10 @@ class ProcessPanel(QGroupBox):
             return boolean_control
         if parameter.kind is ParameterKind.CHOICE:
             choice_control = QComboBox()
-            choice_control.setView(QListView()) # Mantém a nossa correção de hover
+            choice_control.setView(QListView())
             for choice in parameter.choices:
-                choice_control.addItem(choice, choice)
-            index = choice_control.findData(str(parameter.default))
+                choice_control.addItem(str(choice), choice)
+            index = choice_control.findData(parameter.default)
             if index >= 0:
                 choice_control.setCurrentIndex(index)
             return choice_control

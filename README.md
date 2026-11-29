@@ -57,6 +57,18 @@ O procedimento detalhado de operação, demonstração e validação está em
 
 ## Processos e compatibilidade
 
+### EXTRA — Edição individual dos canais RGB
+
+Ao carregar um PNG RGB, o seletor **EXTRA — Canal RGB** permite escolher
+**Somente R**, **Somente G** ou **Somente B**. Selecione o canal, o processo
+e seus parâmetros e clique em **Processar**. O resultado é uma imagem RGB
+com apenas o canal escolhido alterado. Os outros dois canais são preservados.
+Os processos disponíveis são aqueles compatíveis com o canal em tons de cinza,
+incluindo limiarização e equalização. Histogramas e acessórios correspondem ao
+canal processado. **Todos os canais (padrão)** restaura o processamento habitual.
+Cada execução usa a imagem original carregada. Para editar outro canal sobre
+um resultado anterior, salve o resultado e reabra esse PNG.
+
 | Categoria | Processos | Modos |
 |---|---|---|
 | Decomposições | RGB; HSV convencional | RGB |
@@ -109,8 +121,10 @@ gradiente, blocos RGB e gradiente ruidoso. Para recriá-las:
 
 Roteiro sugerido para a apresentação:
 
-1. Abra `noisy-gradient.png`; aplique sal e pimenta com densidade `0,15` e, em
-   seguida, mediana `3×3`. Explique por que a mediana remove ruído impulsivo.
+1. Abra `gradient.png` e aplique sal e pimenta com densidade `0,15`. Salve
+   o resultado em um novo PNG, abra esse PNG e aplique mediana `3×3`.
+   Compare a imagem ruidosa com a filtrada e explique por que a mediana
+   remove ruído impulsivo.
 2. Abra `gradient.png`; aplique transformação gama com `gamma=0,5`. Explique a
    diferença entre clarear intensidades baixas e aplicar ganho linear.
 3. Abra `rgb-blocks.png`; execute HSV e explique os canais H, S e V.
